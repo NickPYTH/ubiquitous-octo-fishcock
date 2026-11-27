@@ -1,0 +1,15 @@
+.git
+.github
+**/.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+client/build
+backend
+.env
+.env.*
+secrets
+*.pem
+*.key
+*.log
+PLAN.md

@@ -1,0 +1,18 @@
+from django.conf import settings
+from ninja import NinjaAPI
+
+from apps.users.api import router as auth_router
+
+api = NinjaAPI(
+    title="Hakaton API",
+    urls_namespace="api",
+    docs_url="/docs" if settings.DEBUG else None,
+)
+
+
+@api.get("/health", auth=None, tags=["service"])
+def health(request):
+    return {"status": "ok"}
+
+
+api.add_router("/auth", auth_router)

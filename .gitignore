@@ -1,0 +1,52 @@
+# Секреты и локальные ключи
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+**/serviceAccount*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.python-version
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# Node
+node_modules/
+client/build/
+client/.cache/
+
+# Django, выгрузки и локальные данные
+staticfiles/
+media/
+data/
+*.sqlite3
+*.sql
+*.dump
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Локальные переопределения Compose, в них часто попадают пароли
+docker-compose.override.yml
+
+# Редакторы и ОС
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
