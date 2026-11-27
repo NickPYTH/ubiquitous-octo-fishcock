@@ -33,6 +33,10 @@ jobs:
       RABBITMQ_PASSWORD: ci-only-not-a-secret
       TELEGRAM_BOT_TOKEN: ""
       TELEGRAM_BOT_USERNAME: ""
+      MINIO_ROOT_USER: ci
+      MINIO_ROOT_PASSWORD: ci-only-not-a-secret
+      MINIO_BUCKET: ci-media
+      MINIO_ENDPOINT: http://localhost:9000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

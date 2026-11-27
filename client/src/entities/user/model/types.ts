@@ -7,4 +7,5 @@ export type UserModel = {
     telegram_id?: number | null;
     telegram_username?: string;
     has_password?: boolean;
+    avatar?: string | null;
 };

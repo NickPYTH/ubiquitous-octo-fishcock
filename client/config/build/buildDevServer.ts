@@ -7,6 +7,12 @@ export function buildDevServer(options: BuildOptions): DevServerConfiguration {
         open: true,
         historyApiFallback: true,
         hot: true,
+        proxy: {
+            "/media": {
+                target: "http://127.0.0.1:8000",
+                changeOrigin: true,
+            },
+        },
     }
 }
 

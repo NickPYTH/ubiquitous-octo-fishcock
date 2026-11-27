@@ -3,12 +3,14 @@ import logging
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.http import JsonResponse
-from ninja import Router
+from ninja import File, Router
 from ninja.errors import HttpError
+from ninja.files import UploadedFile
 
 from apps.users.auth import RevocableJWTAuth
 from apps.users.schemas import LoginIn, ProfileIn, RegisterIn, UserOut
 from apps.users.services.accounts import AccountError, register_user, update_profile, upsert_telegram_user
+from apps.users.services.avatars import AvatarError, clear_avatar, save_avatar
 from apps.users.services.telegram import verify_telegram_login
 from apps.users.services.tokens import (
     TokenRejected,
@@ -167,3 +169,22 @@ def update_me(request, payload: ProfileIn):
     except AccountError as exc:
         return json_error(str(exc), 422)
     return UserOut.from_user(user)
+
+
+@router.post("/avatar", auth=jwt_auth)
+def upload_avatar(request, file: UploadedFile = File(...)):
+    assert_xhr(request)
+    try:
+        save_avatar(request.auth, file)
+    except AvatarError as exc:
+        return json_error(str(exc), 422)
+    request.auth.refresh_from_db()
+    return UserOut.from_user(request.auth)
+
+
+@router.delete("/avatar", auth=jwt_auth)
+def delete_avatar(request):
+    assert_xhr(request)
+    clear_avatar(request.auth)
+    request.auth.refresh_from_db()
+    return UserOut.from_user(request.auth)

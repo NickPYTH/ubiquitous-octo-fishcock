@@ -34,6 +34,7 @@ class UserOut(Schema):
     telegram_id: int | None = None
     telegram_username: str = ""
     has_password: bool = True
+    avatar: str | None = None
 
     @staticmethod
     def from_user(user) -> "UserOut":
@@ -46,4 +47,5 @@ class UserOut(Schema):
             telegram_id=user.telegram_id,
             telegram_username=user.telegram_username or "",
             has_password=user.has_usable_password(),
+            avatar=user.avatar.url if user.avatar else None,
         )

@@ -1,7 +1,9 @@
-import {Menu, MenuProps} from "antd";
+import {UserOutlined} from "@ant-design/icons";
+import {Avatar, Menu, MenuProps} from "antd";
 import {useDispatch, useSelector} from "react-redux";
 import {useLocation, useNavigate} from "react-router-dom";
 import {clearSession, sessionApi} from "entities/session";
+import {mediaUrl} from "shared/config/mediaUrl";
 import {RootStateType} from "store/store";
 
 export const Navbar = () => {
@@ -38,7 +40,16 @@ export const Navbar = () => {
             onClick={onClick}
             items={[
                 {key: "home", label: "Главная"},
-                {key: "profile", label: "Профиль", style: {marginInlineStart: "auto"}},
+                {
+                    key: "profile",
+                    style: {marginInlineStart: "auto"},
+                    label: (
+                        <span style={{display: "inline-flex", alignItems: "center", gap: 8}}>
+                            <Avatar size="small" src={mediaUrl(user?.avatar)} icon={<UserOutlined/>}/>
+                            Профиль
+                        </span>
+                    ),
+                },
                 {key: "logout", label: user ? `Выйти (${user.username})` : "Выйти"},
             ]}
         />

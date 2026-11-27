@@ -1,0 +1,21 @@
+from django.db import migrations, models
+
+import apps.users.models
+
+
+class Migration(migrations.Migration):
+    dependencies = [
+        ("users", "0001_user"),
+    ]
+
+    operations = [
+        migrations.AddField(
+            model_name="user",
+            name="avatar",
+            field=models.ImageField(
+                blank=True,
+                upload_to=apps.users.models.avatar_upload_to,
+                verbose_name="аватар",
+            ),
+        ),
+    ]

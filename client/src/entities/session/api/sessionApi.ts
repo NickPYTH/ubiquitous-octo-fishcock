@@ -35,6 +35,16 @@ export const sessionApi = createApi({
         updateProfile: build.mutation<UserModel, ProfileBody>({
             query: (body) => ({url: "auth/me", method: "PATCH", body}),
         }),
+        uploadAvatar: build.mutation<UserModel, File>({
+            query: (file) => {
+                const body = new FormData();
+                body.append("file", file);
+                return {url: "auth/avatar", method: "POST", body};
+            },
+        }),
+        deleteAvatar: build.mutation<UserModel, void>({
+            query: () => ({url: "auth/avatar", method: "DELETE"}),
+        }),
         telegramLogin: build.mutation<SessionPayload, TelegramLoginPayload>({
             query: (body) => ({url: "auth/telegram", method: "POST", body}),
         }),

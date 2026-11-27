@@ -10,5 +10,5 @@ class UserAdmin(DjangoUserAdmin):
     search_fields = ("username", "email", "telegram_username")
     fieldsets = (
         *DjangoUserAdmin.fieldsets,
-        ("Telegram", {"fields": ("telegram_id", "telegram_username")}),
+        ("Профиль", {"fields": ("avatar", "telegram_id", "telegram_username")}),
     )

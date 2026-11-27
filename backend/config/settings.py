@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "channels",
     "apps.users",
     "apps.realtime",
+    "apps.files",
 ]
 
 MIDDLEWARE = [
@@ -125,7 +126,34 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+MINIO_ROOT_USER = required("MINIO_ROOT_USER")
+MINIO_ROOT_PASSWORD = required("MINIO_ROOT_PASSWORD")
+MINIO_BUCKET = required("MINIO_BUCKET")
+MINIO_ENDPOINT = os.environ.get("MINIO_ENDPOINT", "http://minio:9000").strip()
+
+AWS_ACCESS_KEY_ID = MINIO_ROOT_USER
+AWS_SECRET_ACCESS_KEY = MINIO_ROOT_PASSWORD
+AWS_STORAGE_BUCKET_NAME = MINIO_BUCKET
+AWS_S3_ENDPOINT_URL = MINIO_ENDPOINT
+AWS_S3_REGION_NAME = "us-east-1"
+AWS_S3_ADDRESSING_STYLE = "path"
+AWS_S3_SIGNATURE_VERSION = "s3v4"
+AWS_S3_USE_SSL = MINIO_ENDPOINT.startswith("https://")
+AWS_S3_FILE_OVERWRITE = False
+AWS_DEFAULT_ACL = None
+AWS_QUERYSTRING_AUTH = False
+
+STORAGES = {
+    "default": {
+        "BACKEND": "apps.files.storage.MediaStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
 
 REDIS_PASSWORD = required("REDIS_PASSWORD")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
