@@ -1,6 +1,7 @@
 from django.conf import settings
 from ninja import NinjaAPI
 
+from apps.audits.api import router as audits_router
 from apps.users.api import router as auth_router
 
 api = NinjaAPI(
@@ -16,3 +17,4 @@ def health(request):
 
 
 api.add_router("/auth", auth_router)
+api.add_router("", audits_router)

@@ -31,8 +31,6 @@ class UserOut(Schema):
     email: str
     first_name: str
     last_name: str
-    telegram_id: int | None = None
-    telegram_username: str = ""
     has_password: bool = True
     avatar: str | None = None
 
@@ -44,8 +42,6 @@ class UserOut(Schema):
             email=user.email,
             first_name=user.first_name,
             last_name=user.last_name,
-            telegram_id=user.telegram_id,
-            telegram_username=user.telegram_username or "",
             has_password=user.has_usable_password(),
             avatar=user.avatar.url if user.avatar else None,
         )

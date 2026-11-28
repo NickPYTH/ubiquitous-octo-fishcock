@@ -1,9 +1,8 @@
-import {Card, Divider, Spin} from "antd";
+import {Card, Spin} from "antd";
 import {Link, Navigate} from "react-router-dom";
 import {useSelector} from "react-redux";
 import {RootStateType} from "store/store";
 import {LoginForm} from "features/authByJwt";
-import {TelegramLoginButton} from "features/authByTelegram";
 
 export const LoginPage = () => {
     const status = useSelector((state: RootStateType) => state.session.status);
@@ -20,8 +19,6 @@ export const LoginPage = () => {
                 <div style={{marginTop: 16, textAlign: "center"}}>
                     <Link to="/register">Нет аккаунта? Зарегистрироваться</Link>
                 </div>
-                <Divider plain>или</Divider>
-                <TelegramLoginButton/>
             </Card>
         </div>
     );

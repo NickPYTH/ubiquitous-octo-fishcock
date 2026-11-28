@@ -6,9 +6,9 @@ from apps.users.models import User
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
-    list_display = ("username", "email", "telegram_id", "telegram_username", "is_staff", "is_active")
-    search_fields = ("username", "email", "telegram_username")
+    list_display = ("username", "email", "is_staff", "is_active")
+    search_fields = ("username", "email")
     fieldsets = (
         *DjangoUserAdmin.fieldsets,
-        ("Профиль", {"fields": ("avatar", "telegram_id", "telegram_username")}),
+        ("Профиль", {"fields": ("avatar",)}),
     )

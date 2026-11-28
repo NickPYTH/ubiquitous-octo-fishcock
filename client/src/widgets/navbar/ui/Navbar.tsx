@@ -12,11 +12,18 @@ export const Navbar = () => {
     const location = useLocation();
     const user = useSelector((state: RootStateType) => state.session.user);
     const [logout] = sessionApi.useLogoutMutation();
-    const selected = location.pathname.startsWith("/profile") ? "profile" : "home";
+    const selected = location.pathname.startsWith("/requirements")
+        ? "requirements"
+        : location.pathname.startsWith("/profile")
+            ? "profile"
+            : "audits";
 
     const onClick: MenuProps["onClick"] = (event) => {
-        if (event.key === "home") {
+        if (event.key === "audits") {
             navigate("/");
+        }
+        if (event.key === "requirements") {
+            navigate("/requirements");
         }
         if (event.key === "profile") {
             navigate("/profile");
@@ -39,7 +46,8 @@ export const Navbar = () => {
             selectedKeys={[selected]}
             onClick={onClick}
             items={[
-                {key: "home", label: "Главная"},
+                {key: "audits", label: "Проверки"},
+                {key: "requirements", label: "Требования"},
                 {
                     key: "profile",
                     style: {marginInlineStart: "auto"},

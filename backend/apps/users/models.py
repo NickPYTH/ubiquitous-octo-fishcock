@@ -7,8 +7,6 @@ def avatar_upload_to(instance, filename: str) -> str:
 
 
 class User(AbstractUser):
-    telegram_id = models.BigIntegerField("Telegram ID", null=True, blank=True, unique=True)
-    telegram_username = models.CharField("Telegram username", max_length=32, blank=True, default="")
     avatar = models.ImageField("аватар", upload_to=avatar_upload_to, blank=True)
 
     class Meta:

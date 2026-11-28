@@ -1,21 +1,28 @@
 import {RouteProps} from "react-router-dom";
-import {HomePage} from "pages/home";
+import {AuditsPage} from "pages/audits";
 import {ProfilePage} from "pages/profile";
+import {RequirementsPage} from "pages/requirements";
 
 export enum AppRoutes {
-    HOME = "HOME",
+    AUDITS = "AUDITS",
+    REQUIREMENTS = "REQUIREMENTS",
     PROFILE = "PROFILE",
 }
 
 export const RoutePath: Record<AppRoutes, string> = {
-    [AppRoutes.HOME]: "/",
+    [AppRoutes.AUDITS]: "/",
+    [AppRoutes.REQUIREMENTS]: "/requirements",
     [AppRoutes.PROFILE]: "/profile",
 };
 
 export const routeConfig: Record<AppRoutes, RouteProps> = {
-    [AppRoutes.HOME]: {
-        path: RoutePath.HOME,
-        element: <HomePage/>,
+    [AppRoutes.AUDITS]: {
+        path: RoutePath.AUDITS,
+        element: <AuditsPage/>,
+    },
+    [AppRoutes.REQUIREMENTS]: {
+        path: RoutePath.REQUIREMENTS,
+        element: <RequirementsPage/>,
     },
     [AppRoutes.PROFILE]: {
         path: RoutePath.PROFILE,
