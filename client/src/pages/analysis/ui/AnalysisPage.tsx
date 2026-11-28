@@ -3,6 +3,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {useMemo, useState} from "react";
 import {Link, useParams} from "react-router-dom";
 import {ragApi, RagFinding} from "entities/rag";
+import {downloadAnalysisReport} from "../lib/downloadReport";
 
 const JOB_STATUS: Record<string, string> = {
     pending: "в очереди",
@@ -126,7 +127,7 @@ export const AnalysisPage = () => {
     };
 
     return (
-        <Stack spacing={2}>
+        <Stack spacing={2} sx={{flex: 1, minHeight: 0, overflow: "hidden"}}>
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
                 <Typography variant="h5">Анализ {analysis.id}. {analysis.target_name || "Документ"}</Typography>
                 <Chip color={statusColor(analysis.status)} label={JOB_STATUS[analysis.status] ?? analysis.status}/>
@@ -138,7 +139,7 @@ export const AnalysisPage = () => {
             {analysis.report?.early_exit && analysis.report.early_reason && (
                 <Alert severity="warning">{analysis.report.early_reason}</Alert>
             )}
-            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{width: "100%"}}>
                 <Button variant="contained" onClick={() => { setPage(1); setMapOpen(true); }} disabled={!list.length}>
                     Карта покрытия документа
                 </Button>
@@ -159,10 +160,23 @@ export const AnalysisPage = () => {
                     onChange={(event) => setSearch(event.target.value)}
                     sx={{width: 220}}
                 />
+                <Button variant="outlined" sx={{ml: "auto"}} onClick={() => downloadAnalysisReport(analysis)} disabled={!findings.length}>
+                    Скачать отчёт
+                </Button>
             </Stack>
-            <Stack spacing={1}>
+            <Stack spacing={1} sx={{flex: 1, minHeight: 0, overflowY: "auto", pr: 0.5}}>
                 {visible.map((finding, index) => (
-                    <Accordion key={`${finding.req_id ?? "row"}-${index}`} disableGutters>
+                    <Accordion
+                        key={`${finding.req_id ?? "row"}-${index}`}
+                        disableGutters
+                        sx={{
+                            bgcolor: "#e4e7ec",
+                            border: "1px solid #d3d7de",
+                            borderRadius: 1,
+                            "&:before": {display: "none"},
+                            "&.Mui-expanded": {margin: 0},
+                        }}
+                    >
                         <AccordionSummary expandIcon={<ExpandMoreIcon/>}>
                             <Stack direction="row" spacing={1} alignItems="center" sx={{width: "100%", pr: 1}}>
                                 <Typography variant="subtitle2" sx={{minWidth: 120}}>{finding.req_id || "Без кода"}</Typography>
