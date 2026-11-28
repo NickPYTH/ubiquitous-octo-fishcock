@@ -9,14 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        libpq5 libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
+    && apt-get install -y --no-install-recommends libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
-    && pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir --force-reinstall torch --index-url https://download.pytorch.org/whl/cpu \
+RUN pip install --no-cache-dir -r requirements.txt \
     && pip uninstall -y ninja \
     && pip install --no-cache-dir --force-reinstall --no-deps "django-ninja>=1.3,<2"
 

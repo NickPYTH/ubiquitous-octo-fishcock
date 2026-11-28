@@ -1,165 +1,229 @@
 from collections.abc import Callable
-from io import BytesIO
+import tempfile
 from pathlib import Path
-from threading import Lock
 
-import pymupdf
+import httpx
 from django.conf import settings
-from docx import Document as DocxDocument
 
-ProgressCallback = Callable[[int, int], None]
+from apps.rag.schemas import (
+    ChunkDraft,
+    ConvertResult,
+    DoclingChunkRaw,
+    DoclingConvertOptions,
+    DoclingDocumentPayload,
+    DoclingServeResponse,
+)
 
-_ocr_reader = None
-_ocr_lock = Lock()
+_DOC_CONVERTER: dict[str, object] | None = None
+SECTION_PATH_MAX = 512
 
 
-def get_ocr_reader():
-    global _ocr_reader
-    if _ocr_reader is not None:
-        return _ocr_reader
-    with _ocr_lock:
-        if _ocr_reader is not None:
-            return _ocr_reader
-        try:
-            import easyocr
-        except ImportError as exc:
-            raise ValueError(
-                "Текст PDF с битой кодировкой. Установите easyocr для OCR"
-            ) from exc
-        root = Path(settings.BASE_DIR) / ".easyocr"
-        model_dir = root / "model"
-        user_dir = root / "user"
-        model_dir.mkdir(parents=True, exist_ok=True)
-        user_dir.mkdir(parents=True, exist_ok=True)
-        _ocr_reader = easyocr.Reader(
-            ["ru", "en"],
-            gpu=False,
-            verbose=False,
-            model_storage_directory=str(model_dir),
-            user_network_directory=str(user_dir),
-        )
-        return _ocr_reader
+def _clip_section(section: str) -> str:
+    section = (section or "").strip()
+    if len(section) <= SECTION_PATH_MAX:
+        return section
+    return section[: SECTION_PATH_MAX - 1] + "…"
+
+
+
+
+def needs_ocr(filename: str) -> bool:
+    mode = (settings.RAG_DOCLING_OCR or "auto").strip().lower()
+    if mode in {"1", "true", "yes", "on"}:
+        return True
+    if mode in {"0", "false", "no", "off"}:
+        return False
+    return Path(filename).suffix.lower() == ".pdf"
 
 
 def cyr_ratio(text: str) -> float:
     letters = [ch for ch in text if ch.isalpha()]
     if not letters:
         return 0.0
-    cyr = sum(1 for ch in letters if "А" <= ch <= "я" or ch in "ёЁ")
-    return cyr / len(letters)
+    return sum(1 for ch in letters if ("А" <= ch <= "я") or ch in "ёЁ") / len(letters)
 
 
-def readable_ru_text(text: str) -> bool:
-    return bool(text.strip()) and cyr_ratio(text) >= 0.25
+def merge_chunks(chunks: list[ChunkDraft], max_chars: int) -> list[ChunkDraft]:
+    if max_chars <= 0 or len(chunks) <= 1:
+        return [_clip_draft(c) for c in chunks]
+    merged: list[ChunkDraft] = []
+    buf_text: list[str] = []
+    section = ""
+    size = 0
+    for chunk in chunks:
+        piece = chunk.text.strip()
+        if not piece:
+            continue
+        extra = len(piece) + (1 if buf_text else 0)
+        if buf_text and size + extra > max_chars:
+            merged.append(ChunkDraft(text="\n".join(buf_text), section_path=_clip_section(section)))
+            buf_text, section, size = [piece], chunk.section_path, len(piece)
+            continue
+        if not buf_text:
+            section = chunk.section_path
+        elif chunk.section_path and chunk.section_path != section:
+            section = f"{section} / {chunk.section_path}" if section else chunk.section_path
+        buf_text.append(piece)
+        size += extra
+    if buf_text:
+        merged.append(ChunkDraft(text="\n".join(buf_text), section_path=_clip_section(section)))
+    return [_clip_draft(c) for c in (merged or chunks)]
 
 
-def extract_docx(data: bytes) -> str:
-    try:
-        document = DocxDocument(BytesIO(data))
-    except Exception as exc:
-        raise ValueError("Не удалось прочитать DOCX") from exc
-    parts = [p.text.strip() for p in document.paragraphs if p.text.strip()]
-    for table in document.tables:
-        for row in table.rows:
-            cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-            if cells:
-                parts.append(" | ".join(cells))
-    text = "\n".join(parts).strip()
-    if not text:
-        raise ValueError("В DOCX нет извлекаемого текста")
-    return text
+def _clip_draft(chunk: ChunkDraft) -> ChunkDraft:
+    return ChunkDraft(text=chunk.text, section_path=_clip_section(chunk.section_path))
 
 
-def extract_pdf_ocr(data: bytes, on_progress: ProgressCallback | None = None) -> str:
-    import numpy as np
-
-    reader = get_ocr_reader()
-    doc = pymupdf.open(stream=data, filetype="pdf")
-    parts: list[str] = []
-    try:
-        total = doc.page_count
-        if on_progress:
-            on_progress(0, total)
-        scale = max(float(settings.RAG_OCR_SCALE), 1.0)
-        matrix = pymupdf.Matrix(scale, scale)
-        for index, page in enumerate(doc):
-            pix = page.get_pixmap(matrix=matrix)
-            img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
-            if pix.n == 4:
-                img = img[:, :, :3]
-            page_text = "\n".join(reader.readtext(img, detail=0, paragraph=True)).strip()
-            if page_text:
-                parts.append(page_text)
-            if on_progress:
-                on_progress(index + 1, total)
-    finally:
-        doc.close()
-    text = "\n".join(parts).strip()
-    if not readable_ru_text(text):
-        raise ValueError("OCR не смог извлечь читаемый русский текст из PDF")
-    return text
+def _payload_to_result(payload: DoclingDocumentPayload, source: str) -> ConvertResult:
+    drafts = payload.drafts()
+    if not drafts:
+        raise RuntimeError("Docling вернул пустой список chunks")
+    return ConvertResult(
+        chunks=merge_chunks(drafts, settings.RAG_CHUNK_MERGE_CHARS),
+        structure=payload.structure_for(source),
+    )
 
 
-def extract_pdf(data: bytes, on_progress: ProgressCallback | None = None) -> str:
-    try:
-        doc = pymupdf.open(stream=data, filetype="pdf")
-    except Exception as exc:
-        raise ValueError("Не удалось прочитать PDF") from exc
-    try:
-        total = doc.page_count
-        if on_progress:
-            on_progress(0, total)
-        text = "\n".join(page.get_text("text") for page in doc).strip()
-    finally:
-        doc.close()
-    if readable_ru_text(text):
-        if on_progress:
-            on_progress(total, total)
-        return text
-    return extract_pdf_ocr(data, on_progress=on_progress)
-
-
-def extract_text(filename: str, data: bytes, on_progress: ProgressCallback | None = None) -> str:
+def convert_via_serve(filename: str, data: bytes) -> ConvertResult:
+    base = (settings.DOCLING_URL or "").strip().rstrip("/")
+    if not base:
+        raise RuntimeError("DOCLING_URL пуст")
+    ocr = needs_ocr(filename)
+    # force_ocr на serve часто валит контейнер (OOM/disconnect) на больших PDF;
+    # полный OCR остаётся в convert_via_lib fallback
+    options = DoclingConvertOptions(do_ocr=ocr, force_ocr=False)
     suffix = Path(filename).suffix.lower()
-    if suffix == ".pdf":
-        return extract_pdf(data, on_progress=on_progress)
-    if suffix == ".docx":
-        text = extract_docx(data)
-        if on_progress:
-            on_progress(1, 1)
-        return text
-    raise ValueError("Поддерживаются только PDF и DOCX")
+    content_type = {
+        ".pdf": "application/pdf",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".doc": "application/msword",
+    }.get(suffix, "application/octet-stream")
+    # httpx: нельзя data=list + files — TypeError; все поля через files=
+    form = [("files", (filename, data, content_type)), *options.as_multipart_fields()]
+    with httpx.Client(timeout=float(settings.DOCLING_TIMEOUT)) as client:
+        response = client.post(f"{base}/v1/convert/file", files=form)
+        response.raise_for_status()
+        body = DoclingServeResponse.model_validate(response.json())
+    payload = body.document
+    serve_chunks = [
+        d for item in (payload.chunks or []) if (d := DoclingChunkRaw.model_validate(item).to_draft())
+    ]
+    if serve_chunks:
+        return ConvertResult(
+            chunks=merge_chunks(serve_chunks, settings.RAG_CHUNK_MERGE_CHARS),
+            structure=payload.structure_for("docling-serve"),
+        )
+    # Serve часто не отдаёт chunks — режем json через HybridChunker локально
+    if isinstance(payload.json_content, dict) and payload.json_content:
+        from docling_core.types.doc import DoclingDocument
+
+        return _docling_to_result(
+            DoclingDocument.model_validate(payload.json_content),
+            "docling-serve",
+        )
+    return _payload_to_result(payload, "docling-serve")
 
 
-def split_text(text: str) -> list[str]:
-    size = settings.RAG_CHUNK_SIZE
-    overlap = settings.RAG_CHUNK_OVERLAP
-    cleaned = " ".join(text.replace("\r\n", "\n").split())
-    if not cleaned:
-        return []
-    chunks: list[str] = []
-    start = 0
-    length = len(cleaned)
-    while start < length:
-        end = min(start + size, length)
-        if end < length:
-            cut = cleaned.rfind(". ", start, end)
-            if cut <= start + size // 3:
-                cut = cleaned.rfind(" ", start, end)
-            if cut > start + size // 3:
-                end = cut + 1
-        piece = cleaned[start:end].strip()
-        if piece:
-            chunks.append(piece)
-        if end >= length:
-            break
-        start = max(end - overlap, start + 1)
-    return chunks
+def get_doc_converter(*, ocr: bool, replace_broken: bool = False, force_full_page: bool = False):
+    global _DOC_CONVERTER
+    cache = _DOC_CONVERTER if isinstance(_DOC_CONVERTER, dict) else {}
+    key = f"ocr={ocr}|broken={replace_broken}|full={force_full_page}"
+    if key in cache:
+        return cache[key]
+
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import PdfPipelineOptions
+    from docling.document_converter import DocumentConverter, PdfFormatOption
+
+    options = PdfPipelineOptions()
+    options.do_ocr = ocr
+    if ocr:
+        ocr_opts = options.ocr_options
+        if hasattr(ocr_opts, "replace_broken_text_layer"):
+            ocr_opts.replace_broken_text_layer = bool(replace_broken or force_full_page)
+        if hasattr(ocr_opts, "force_full_page_ocr"):
+            ocr_opts.force_full_page_ocr = force_full_page
+        # lang не трогаем: Auto OCR сам выбирает engine (ocrmac iso:ru / easyocr / rapidocr)
+
+    converter = DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
+    )
+    cache[key] = converter
+    _DOC_CONVERTER = cache
+    return converter
 
 
-def file_to_chunks(
+def _docling_to_result(dl_doc, source: str) -> ConvertResult:
+    from docling.chunking import HybridChunker
+
+    chunker = HybridChunker(merge_peers=True)
+    drafts: list[ChunkDraft] = []
+    for chunk in chunker.chunk(dl_doc):
+        text = ""
+        if hasattr(chunker, "serialize"):
+            text = str(chunker.serialize(chunk) or "").strip()
+        if not text:
+            text = str(getattr(chunk, "text", "") or "").strip()
+        headings = getattr(chunk, "meta", None)
+        section = ""
+        if headings is not None and getattr(headings, "headings", None):
+            section = " / ".join(str(h) for h in headings.headings if h)
+        if text:
+            drafts.append(ChunkDraft(text=text, section_path=_clip_section(section)))
+    if not drafts:
+        md = dl_doc.export_to_markdown() if hasattr(dl_doc, "export_to_markdown") else ""
+        if not md.strip():
+            raise RuntimeError("Docling lib: пустые chunks")
+        drafts = [ChunkDraft(text=md.strip(), section_path="")]
+    try:
+        json_content = dl_doc.export_to_dict() if hasattr(dl_doc, "export_to_dict") else {}
+    except Exception:
+        json_content = {}
+    md_content = dl_doc.export_to_markdown() if hasattr(dl_doc, "export_to_markdown") else ""
+    payload = DoclingDocumentPayload(
+        chunks=[d.model_dump() for d in drafts],
+        json_content=json_content if isinstance(json_content, dict) else {},
+        md_content=str(md_content or ""),
+    )
+    return _payload_to_result(payload, source)
+
+
+def convert_via_lib(filename: str, data: bytes) -> ConvertResult:
+    suffix = Path(filename).suffix or ".bin"
+    is_pdf = suffix.lower() == ".pdf"
+    ocr = needs_ocr(filename)
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(data)
+        tmp_path = Path(tmp.name)
+    try:
+        # PDF с битым ToUnicode: сразу replace_broken + full-page OCR
+        result = get_doc_converter(
+            ocr=ocr,
+            replace_broken=is_pdf and ocr,
+            force_full_page=is_pdf and ocr,
+        ).convert(str(tmp_path))
+        return _docling_to_result(result.document, "docling-lib")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def convert_document(
     filename: str,
     data: bytes,
-    on_progress: ProgressCallback | None = None,
-) -> list[str]:
-    return split_text(extract_text(filename, data, on_progress=on_progress))
+    on_progress: Callable[[int, int], None] | None = None,
+) -> ConvertResult:
+    if on_progress:
+        on_progress(0, 1)
+    is_pdf = Path(filename).suffix.lower() == ".pdf"
+    # PDF+OCR: сразу lib (ocrmac). Serve без force_ocr даёт битый ToUnicode,
+    # а force_ocr на serve валит контейнер — двойной прогон дороже.
+    if is_pdf and needs_ocr(filename):
+        result = convert_via_lib(filename, data)
+    else:
+        try:
+            result = convert_via_serve(filename, data)
+        except Exception:
+            result = convert_via_lib(filename, data)
+    if on_progress:
+        on_progress(1, 1)
+    return result

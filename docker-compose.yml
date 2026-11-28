@@ -29,12 +29,33 @@ services:
       - "127.0.0.1:8081:80"
     restart: unless-stopped
 
+  docling:
+    image: quay.io/docling-project/docling-serve:latest
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "0"
+    ports:
+      - "127.0.0.1:5001:5001"
+    restart: unless-stopped
+
+  reranker:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8.3
+    command: ["--model-id", "BAAI/bge-reranker-v2-m3", "--auto-truncate"]
+    environment:
+      HF_ENDPOINT: https://huggingface.co
+    volumes:
+      - reranker_cache:/data
+    ports:
+      - "127.0.0.1:8082:80"
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Задайте REDIS_PASSWORD в файле .env}
       REDISCLI_AUTH: ${REDIS_PASSWORD:?Задайте REDIS_PASSWORD в файле .env}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -101,6 +122,10 @@ services:
         condition: service_healthy
       embeddings:
         condition: service_started
+      docling:
+        condition: service_started
+      reranker:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 10s
@@ -119,8 +144,6 @@ services:
     environment:
       RUN_MIGRATIONS: "0"
     command: ["celery", "-A", "config.celery", "worker", "--loglevel=info", "--concurrency=1"]
-    volumes:
-      - easyocr_cache:/app/.easyocr
     depends_on:
       db:
         condition: service_healthy
@@ -131,6 +154,10 @@ services:
       minio:
         condition: service_healthy
       embeddings:
+        condition: service_started
+      docling:
+        condition: service_started
+      reranker:
         condition: service_started
     init: true
     restart: unless-stopped
@@ -157,4 +184,4 @@ volumes:
   staticfiles:
   minio_data:
   embeddings_cache:
-  easyocr_cache:
+  reranker_cache:

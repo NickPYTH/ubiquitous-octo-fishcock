@@ -42,14 +42,25 @@ LLM_API_KEY = os.environ.get("LLM_API_KEY", "").strip()
 LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat").strip()
 
 EMBEDDINGS_URL = os.environ.get("EMBEDDINGS_URL", "http://embeddings:80").strip().rstrip("/")
-EMBEDDINGS_MODEL = os.environ.get("EMBEDDINGS_MODEL", "BAAI/bge-small-en-v1.5").strip()
-EMBEDDING_DIM = int(os.environ.get("EMBEDDING_DIM", "384"))
+EMBEDDINGS_MODEL = os.environ.get("EMBEDDINGS_MODEL", "BAAI/bge-m3").strip()
+EMBEDDING_DIM = int(os.environ.get("EMBEDDING_DIM", "1024"))
 
-RAG_CHUNK_SIZE = int(os.environ.get("RAG_CHUNK_SIZE", "800"))
-RAG_CHUNK_OVERLAP = int(os.environ.get("RAG_CHUNK_OVERLAP", "120"))
+DOCLING_URL = os.environ.get("DOCLING_URL", "http://docling:5001").strip().rstrip("/")
+DOCLING_TIMEOUT = float(os.environ.get("DOCLING_TIMEOUT", "180"))
+
+RERANK_URL = os.environ.get("RERANK_URL", "http://reranker:80").strip().rstrip("/")
+RERANK_MODEL = os.environ.get("RERANK_MODEL", "BAAI/bge-reranker-v2-m3").strip()
+
+RAG_CHUNK_MERGE_CHARS = int(os.environ.get("RAG_CHUNK_MERGE_CHARS", "1200"))
 RAG_TOP_K = int(os.environ.get("RAG_TOP_K", "8"))
+RAG_RERANK_TOP_K = int(os.environ.get("RAG_RERANK_TOP_K", "3"))
+RAG_REQUIREMENT_QUERY_LIMIT = int(os.environ.get("RAG_REQUIREMENT_QUERY_LIMIT", "3"))
+RAG_MAX_DISTANCE = float(os.environ.get("RAG_MAX_DISTANCE", "0.65"))
 RAG_MAX_UPLOAD_BYTES = int(os.environ.get("RAG_MAX_UPLOAD_BYTES", str(40 * 1024 * 1024)))
-RAG_OCR_SCALE = float(os.environ.get("RAG_OCR_SCALE", "1.5"))
+RAG_DOCLING_OCR = os.environ.get("RAG_DOCLING_OCR", "auto").strip() or "auto"
+RAG_EMBED_BATCH_SIZE = int(os.environ.get("RAG_EMBED_BATCH_SIZE", "32"))
+RAG_EMBED_CONCURRENCY = int(os.environ.get("RAG_EMBED_CONCURRENCY", "4"))
+RAG_PROFILE = os.environ.get("RAG_PROFILE", "fstec-117").strip() or "fstec-117"
 
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/auth/"

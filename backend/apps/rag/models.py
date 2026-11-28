@@ -1,4 +1,6 @@
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVectorField
 from django.db import models
 from pgvector.django import HnswIndex, VectorField
 
@@ -25,6 +27,7 @@ class Document(models.Model):
     pages_done = models.PositiveIntegerField(default=0)
     pages_total = models.PositiveIntegerField(default=0)
     celery_task_id = models.CharField(max_length=255, blank=True)
+    structure = models.JSONField(default=dict, blank=True)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -47,7 +50,8 @@ class Chunk(models.Model):
     ordinal = models.PositiveIntegerField()
     text = models.TextField()
     section_path = models.CharField(max_length=512, blank=True)
-    embedding = VectorField(dimensions=384)
+    embedding = VectorField(dimensions=settings.EMBEDDING_DIM)
+    search_vector = SearchVectorField(null=True)
 
     class Meta:
         ordering = ["document_id", "ordinal"]
@@ -59,6 +63,7 @@ class Chunk(models.Model):
                 ef_construction=64,
                 opclasses=["vector_cosine_ops"],
             ),
+            GinIndex(fields=["search_vector"], name="rag_chunk_search_vector_gin"),
         ]
         constraints = [
             models.UniqueConstraint(fields=["document", "ordinal"], name="rag_chunk_doc_ordinal_uniq"),
