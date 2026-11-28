@@ -40,6 +40,19 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "").strip()
 
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.deepseek.com").strip()
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "").strip()
+LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat").strip()
+
+EMBEDDINGS_URL = os.environ.get("EMBEDDINGS_URL", "http://embeddings:80").strip().rstrip("/")
+EMBEDDINGS_MODEL = os.environ.get("EMBEDDINGS_MODEL", "BAAI/bge-small-en-v1.5").strip()
+EMBEDDING_DIM = int(os.environ.get("EMBEDDING_DIM", "384"))
+
+RAG_CHUNK_SIZE = int(os.environ.get("RAG_CHUNK_SIZE", "800"))
+RAG_CHUNK_OVERLAP = int(os.environ.get("RAG_CHUNK_OVERLAP", "120"))
+RAG_TOP_K = int(os.environ.get("RAG_TOP_K", "8"))
+RAG_MAX_UPLOAD_BYTES = int(os.environ.get("RAG_MAX_UPLOAD_BYTES", str(40 * 1024 * 1024)))
+
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/auth/"
 ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
@@ -67,6 +80,7 @@ INSTALLED_APPS = [
     "apps.users",
     "apps.realtime",
     "apps.files",
+    "apps.rag",
 ]
 
 MIDDLEWARE = [

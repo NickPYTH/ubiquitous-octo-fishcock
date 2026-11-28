@@ -33,6 +33,12 @@ client/.cache/
 staticfiles/
 media/
 data/
+backend/.easyocr/
+backend/.debug-ad8102.log
+backend/ocr_page0*.png
+backend/ocr_page0_out.txt
+backend/.tmp_pdf_sample.txt
+
 *.sqlite3
 *.sql
 *.dump
