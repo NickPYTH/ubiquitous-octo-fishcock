@@ -1,6 +1,5 @@
 import logging
 
-from django.conf import settings
 from django.contrib.auth import authenticate
 from django.http import JsonResponse
 from ninja import File, Router
@@ -9,9 +8,8 @@ from ninja.files import UploadedFile
 
 from apps.users.auth import RevocableJWTAuth
 from apps.users.schemas import LoginIn, ProfileIn, RegisterIn, UserOut
-from apps.users.services.accounts import AccountError, register_user, update_profile, upsert_telegram_user
+from apps.users.services.accounts import AccountError, register_user, update_profile
 from apps.users.services.avatars import AvatarError, clear_avatar, save_avatar
-from apps.users.services.telegram import verify_telegram_login
 from apps.users.services.tokens import (
     TokenRejected,
     clear_refresh_cookie,
@@ -51,11 +49,6 @@ def token_response(user) -> JsonResponse:
     return response
 
 
-@router.get("/telegram/config")
-def telegram_config(request):
-    return {"bot_username": settings.TELEGRAM_BOT_USERNAME}
-
-
 @router.post("/register")
 def register(request, payload: RegisterIn):
     assert_xhr(request)
@@ -87,31 +80,6 @@ def login(request, payload: LoginIn):
     if user is None or not user.is_active:
         logger.info("Неудачный вход username=%s", username)
         return json_error("Неверный логин или пароль", 401)
-    return token_response(user)
-
-
-@router.post("/telegram")
-def telegram_login(request):
-    assert_xhr(request)
-    import json
-
-    try:
-        data = json.loads(request.body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        raise HttpError(400, "Некорректный запрос")
-    if not isinstance(data, dict):
-        raise HttpError(400, "Некорректный запрос")
-    if not settings.TELEGRAM_BOT_TOKEN:
-        raise HttpError(503, "Вход через Telegram не настроен")
-    if not verify_telegram_login(data, settings.TELEGRAM_BOT_TOKEN):
-        raise HttpError(401, "Не удалось подтвердить вход через Telegram")
-    try:
-        int(data["id"])
-    except (KeyError, TypeError, ValueError):
-        raise HttpError(400, "Некорректный запрос")
-    user = upsert_telegram_user(data)
-    if not user.is_active:
-        raise HttpError(403, "Учётная запись отключена")
     return token_response(user)
 
 

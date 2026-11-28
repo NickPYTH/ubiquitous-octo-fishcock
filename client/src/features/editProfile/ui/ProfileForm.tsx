@@ -73,11 +73,6 @@ export const ProfileForm = () => {
             <Form.Item label="Эл. почта" name="email" rules={[{type: "email", message: "Некорректный адрес почты"}]}>
                 <Input autoComplete="email"/>
             </Form.Item>
-            {user.telegram_username && (
-                <Typography.Paragraph type="secondary">
-                    Telegram: @{user.telegram_username}
-                </Typography.Paragraph>
-            )}
             <Divider plain>Пароль</Divider>
             {user.has_password === false && (
                 <Typography.Paragraph type="secondary">

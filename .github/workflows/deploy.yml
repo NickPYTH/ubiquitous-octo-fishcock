@@ -31,8 +31,6 @@ jobs:
       REDIS_PASSWORD: ci-only-not-a-secret
       RABBITMQ_USER: ci
       RABBITMQ_PASSWORD: ci-only-not-a-secret
-      TELEGRAM_BOT_TOKEN: ""
-      TELEGRAM_BOT_USERNAME: ""
       MINIO_ROOT_USER: ci
       MINIO_ROOT_PASSWORD: ci-only-not-a-secret
       MINIO_BUCKET: ci-media
@@ -47,8 +45,6 @@ jobs:
       - name: Install backend dependencies
         working-directory: .
         run: pip install -r backend/requirements.txt
-      - name: Check Telegram login signature
-        run: python -m unittest tests.test_telegram_auth
       - name: Django system check
         run: python manage.py check
 

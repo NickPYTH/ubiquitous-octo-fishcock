@@ -1,6 +1,6 @@
 import {createApi} from "@reduxjs/toolkit/query/react";
 import {UserModel} from "entities/user";
-import {SessionPayload, TelegramLoginPayload} from "../model/types";
+import {SessionPayload} from "../model/types";
 import {baseQueryWithReauth} from "./baseQueryWithReauth";
 
 export type RegisterBody = {
@@ -44,9 +44,6 @@ export const sessionApi = createApi({
         }),
         deleteAvatar: build.mutation<UserModel, void>({
             query: () => ({url: "auth/avatar", method: "DELETE"}),
-        }),
-        telegramLogin: build.mutation<SessionPayload, TelegramLoginPayload>({
-            query: (body) => ({url: "auth/telegram", method: "POST", body}),
         }),
         refresh: build.mutation<SessionPayload, void>({
             query: () => ({url: "auth/refresh", method: "POST"}),

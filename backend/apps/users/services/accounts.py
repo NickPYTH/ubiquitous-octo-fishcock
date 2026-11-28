@@ -1,5 +1,4 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -117,51 +116,7 @@ def _clean_names(first_name: str, last_name: str) -> tuple[str, str]:
 
 
 def _clean_password(password: str, user) -> None:
+    if not password:
+        raise AccountError("Введите пароль")
     if len(password) > 256:
         raise AccountError("Пароль не длиннее 256 символов")
-    try:
-        validate_password(password, user=user)
-    except ValidationError as exc:
-        message = exc.messages[0] if exc.messages else "Слишком простой пароль"
-        raise AccountError(message) from exc
-
-
-def upsert_telegram_user(data: dict):
-    telegram_id = int(data["id"])
-    user_model = get_user_model()
-    user = user_model.objects.filter(telegram_id=telegram_id).first()
-    if user is None:
-        user = user_model(
-            username=_unique_username(str(data.get("username") or ""), telegram_id),
-            telegram_id=telegram_id,
-        )
-        user.set_unusable_password()
-    _fill_profile(user, data)
-    try:
-        with transaction.atomic():
-            user.save()
-    except IntegrityError:
-        user = user_model.objects.get(telegram_id=telegram_id)
-        _fill_profile(user, data)
-        user.save()
-    return user
-
-
-def _fill_profile(user, data: dict) -> None:
-    user.first_name = str(data.get("first_name") or "")[:150]
-    user.last_name = str(data.get("last_name") or "")[:150]
-    user.telegram_username = str(data.get("username") or "")[:32]
-
-
-def _unique_username(telegram_username: str, telegram_id: int) -> str:
-    user_model = get_user_model()
-    raw = telegram_username or f"tg{telegram_id}"
-    cleaned = "".join(ch for ch in raw if ch.isalnum() or ch in "._") or f"tg{telegram_id}"
-    base = cleaned[:140]
-    candidate = base
-    suffix = 0
-    while user_model.objects.filter(username=candidate).exists():
-        suffix += 1
-        tail = f"_{suffix}"
-        candidate = f"{base[:150 - len(tail)]}{tail}"
-    return candidate

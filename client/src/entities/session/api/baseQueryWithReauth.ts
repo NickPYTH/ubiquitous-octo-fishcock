@@ -3,7 +3,7 @@ import {apiBaseQuery} from "shared/api/baseQuery";
 import {clearSession, setSession} from "../model/sessionSlice";
 import {SessionPayload} from "../model/types";
 
-const AUTH_URLS = new Set(["auth/login", "auth/register", "auth/refresh", "auth/logout", "auth/telegram"]);
+const AUTH_URLS = new Set(["auth/login", "auth/register", "auth/refresh", "auth/logout"]);
 
 function urlOf(args: string | FetchArgs): string {
     return typeof args === "string" ? args : args.url;
