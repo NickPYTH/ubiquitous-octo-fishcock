@@ -52,6 +52,14 @@ class AuditDocument(models.Model):
     file = models.FileField("файл", upload_to=document_upload_to)
     extracted_text = models.TextField("извлечённый текст", blank=True, default="")
     size = models.PositiveIntegerField("размер", default=0)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="uploaded_audit_documents",
+        verbose_name="загрузил",
+    )
     uploaded_at = models.DateTimeField("загружен", auto_now_add=True)
 
     class Meta:

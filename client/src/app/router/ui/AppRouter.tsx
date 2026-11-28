@@ -1,5 +1,6 @@
 import {Result} from "antd";
 import {Route, BrowserRouter, Routes} from "react-router-dom";
+import {AnalysisPage} from "pages/analysis";
 import {AuditPage} from "pages/audit";
 import {LoginPage} from "pages/login";
 import {RegisterPage} from "pages/register";
@@ -19,6 +20,7 @@ export const AppRouter = () => {
                             <Route key={String(path)} path={path} element={element}/>
                         ))}
                         <Route path="/audits/:auditId" element={<AuditPage/>}/>
+                        <Route path="/analyses/:analysisId" element={<AnalysisPage/>}/>
                         <Route
                             path="*"
                             element={<Result status="404" title="404" subTitle="Страница не найдена"/>}

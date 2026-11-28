@@ -1,7 +1,7 @@
 import {Alert, Button, Form, Input} from "antd";
 import {useState} from "react";
 import {useDispatch} from "react-redux";
-import {useNavigate} from "react-router-dom";
+import {useLocation, useNavigate} from "react-router-dom";
 import {sessionApi, setSession} from "entities/session";
 import {errorDetail} from "shared/api/errorText";
 
@@ -13,6 +13,7 @@ type LoginValues = {
 export const LoginForm = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const location = useLocation();
     const [login, {isLoading}] = sessionApi.useLoginMutation();
     const [error, setError] = useState("");
 
@@ -21,7 +22,11 @@ export const LoginForm = () => {
         try {
             const data = await login({username: values.username.trim(), password: values.password}).unwrap();
             dispatch(setSession(data));
-            navigate("/");
+            const from = (location.state as {from?: {pathname?: string; search?: string}} | null)?.from;
+            const next = from?.pathname && !from.pathname.startsWith("/login")
+                ? `${from.pathname}${from.search ?? ""}`
+                : "/";
+            navigate(next);
         } catch (caught) {
             setError(errorDetail(caught, "Не удалось выполнить вход"));
         }

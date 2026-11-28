@@ -39,9 +39,20 @@ services:
 
   reranker:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8.3
-    command: ["--model-id", "BAAI/bge-reranker-v2-m3", "--auto-truncate"]
+    command:
+      - "--model-id"
+      - "BAAI/bge-reranker-v2-m3"
+      - "--auto-truncate"
+      - "--max-batch-tokens"
+      - "2048"
+      - "--tokenization-workers"
+      - "2"
+      - "--max-concurrent-requests"
+      - "4"
     environment:
       HF_ENDPOINT: https://huggingface.co
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
     volumes:
       - reranker_cache:/data
     ports:
@@ -109,6 +120,7 @@ services:
     command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
     volumes:
       - staticfiles:/app/staticfiles
+      - ./backend/apps:/app/apps:ro
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -144,6 +156,8 @@ services:
     environment:
       RUN_MIGRATIONS: "0"
     command: ["celery", "-A", "config.celery", "worker", "--loglevel=info", "--concurrency=1"]
+    volumes:
+      - ./backend/apps:/app/apps:ro
     depends_on:
       db:
         condition: service_healthy

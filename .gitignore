@@ -36,6 +36,9 @@ client/.cache/
 staticfiles/
 media/
 data/
+!backend/apps/rag/data/
+!backend/apps/rag/data/requirements/
+!backend/apps/rag/data/requirements/**
 backend/.easyocr/
 
 *.sqlite3

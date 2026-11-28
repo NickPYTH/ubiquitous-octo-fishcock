@@ -20,6 +20,8 @@ export type AuditSummary = {
     name: string;
     description: string;
     created_at: string;
+    owner_username: string;
+    documents_count: number;
     requirements_total: number;
     gaps: number;
 };
@@ -31,6 +33,7 @@ export type AuditDocument = {
     url: string;
     size: number;
     has_text: boolean;
+    uploaded_by: string;
     uploaded_at: string;
 };
 

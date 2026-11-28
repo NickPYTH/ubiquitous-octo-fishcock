@@ -1,14 +1,17 @@
 from http import HTTPStatus
 
 from ninja import File, Query, Router
+from ninja.errors import HttpError
 from ninja.files import UploadedFile
 from ninja.responses import Status
 from pydantic import ValidationError
 
 from apps.rag.models import Analysis, Document
 from apps.rag.schemas import (
+    AnalysisListOut,
     AnalysisOut,
     AnalyzeUploadOut,
+    ChunkOut,
     DocumentKind,
     DocumentOut,
     ErrorOut,
@@ -103,6 +106,17 @@ def upload_analyze(request, file: UploadedFile = File(...)):
     )
 
 
+@router.get("/documents/{document_id}/chunks", response=list[ChunkOut])
+def list_document_chunks(request, document_id: int):
+    document = Document.objects.filter(pk=document_id).first()
+    if document is None:
+        raise HttpError(404, "Документ не найден")
+    return [
+        ChunkOut(ordinal=chunk.ordinal, section_path=chunk.section_path, text=chunk.text)
+        for chunk in document.chunks.order_by("ordinal")[:500]
+    ]
+
+
 @router.get(
     "/documents",
     response={
@@ -117,6 +131,30 @@ def list_documents(request, kind: DocumentKind | None = Query(None)):
     return Status(HTTPStatus.OK, [DocumentOut.model_validate(item) for item in qs[:100]])
 
 
+def analysis_list_item(analysis: Analysis) -> AnalysisListOut:
+    report = analysis.report if isinstance(analysis.report, dict) else {}
+    summary = report.get("summary") if isinstance(report.get("summary"), dict) else {}
+    return AnalysisListOut(
+        id=analysis.pk,
+        status=analysis.status,
+        error=analysis.error,
+        target_id=analysis.target_id,
+        target_name=analysis.target.original_name,
+        reference_id=analysis.reference_id,
+        summary=summary,
+        early_exit=bool(report.get("early_exit")),
+        early_reason=str(report.get("early_reason") or ""),
+        created_at=analysis.created_at,
+        updated_at=analysis.updated_at,
+    )
+
+
+@router.get("/analyze", response=list[AnalysisListOut])
+def list_analyses(request):
+    queryset = Analysis.objects.select_related("target").order_by("-created_at")
+    return [analysis_list_item(item) for item in queryset[:100]]
+
+
 @router.get(
     "/analyze/{analysis_id}",
     response={
@@ -128,4 +166,6 @@ def get_analysis(request, analysis_id: int):
     analysis = Analysis.objects.select_related("target", "reference").filter(pk=analysis_id).first()
     if analysis is None:
         return Status(HTTPStatus.NOT_FOUND, ErrorOut(detail="Анализ не найден"))
-    return Status(HTTPStatus.OK, AnalysisOut.model_validate(analysis))
+    payload = AnalysisOut.model_validate(analysis)
+    payload.target_name = analysis.target.original_name
+    return Status(HTTPStatus.OK, payload)

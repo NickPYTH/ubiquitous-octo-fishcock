@@ -3,11 +3,11 @@ import {Navbar} from "widgets/navbar";
 
 export const PrivateLayout = () => {
     return (
-        <>
+        <div style={{height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden"}}>
             <Navbar/>
-            <div style={{padding: 24}}>
+            <div style={{flex: 1, minHeight: 0, padding: 16, display: "flex", flexDirection: "column"}}>
                 <Outlet/>
             </div>
-        </>
+        </div>
     );
 };

@@ -1,36 +1,33 @@
-import {Input, Table, Typography} from "antd";
-import {useState} from "react";
-import {auditApi} from "entities/audit";
+import {Box, Typography} from "@mui/material";
+import {DataGrid, GridColDef} from "@mui/x-data-grid";
+import {ruRU} from "@mui/x-data-grid/locales";
+import {auditApi, RequirementItem} from "entities/audit";
+
+const columns: GridColDef<RequirementItem>[] = [
+    {field: "code", headerName: "Код", width: 180},
+    {field: "section", headerName: "Раздел", width: 220},
+    {field: "text", headerName: "Требование", flex: 1, minWidth: 320},
+];
 
 export const RequirementsPage = () => {
-    const [query, setQuery] = useState("");
-    const {data, isLoading} = auditApi.useListRequirementsQuery(query.trim());
+    const {data, isLoading} = auditApi.useListRequirementsQuery("");
+    const rows = (data ?? []).map((item) => ({...item, id: item.code}));
 
     return (
-        <div>
-            <Typography.Title level={3}>Требования приказа ФСТЭК № 117</Typography.Title>
-            <Input.Search
-                allowClear
-                placeholder="Поиск по разделу или тексту"
-                style={{maxWidth: 420, marginBottom: 16}}
-                onSearch={setQuery}
-                onChange={(event) => {
-                    if (!event.target.value) {
-                        setQuery("");
-                    }
-                }}
-            />
-            <Table
-                rowKey="code"
-                loading={isLoading}
-                dataSource={data ?? []}
-                pagination={{pageSize: 20}}
-                columns={[
-                    {title: "Код", dataIndex: "code", width: 180},
-                    {title: "Раздел", dataIndex: "section", width: 200},
-                    {title: "Требование", dataIndex: "text"},
-                ]}
-            />
-        </div>
+        <Box sx={{height: "100%", minHeight: 0, display: "flex", flexDirection: "column"}}>
+            <Typography variant="h5" sx={{mb: 2}}>Требования приказа ФСТЭК № 117</Typography>
+            <Box sx={{flex: 1, minHeight: 0, width: "100%"}}>
+                <DataGrid
+                    rows={rows}
+                    columns={columns}
+                    loading={isLoading}
+                    localeText={ruRU.components.MuiDataGrid.defaultProps.localeText}
+                    showToolbar
+                    disableRowSelectionOnClick
+                    pageSizeOptions={[20, 50, 100]}
+                    initialState={{pagination: {paginationModel: {pageSize: 20, page: 0}}}}
+                />
+            </Box>
+        </Box>
     );
 };

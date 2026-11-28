@@ -1,7 +1,8 @@
 import {Spin} from "antd";
 import {ReactNode, useEffect, useState} from "react";
 import {useDispatch} from "react-redux";
-import {clearSession, sessionApi, SessionPayload, setSession} from "entities/session";
+import {clearSession, SessionPayload, setSession} from "entities/session";
+import {host} from "shared/config/constants";
 
 type Props = {
     children: ReactNode;
@@ -9,25 +10,36 @@ type Props = {
 
 let refreshOnce: Promise<SessionPayload | null> | null = null;
 
-function bootstrapSession(refresh: () => Promise<SessionPayload>): Promise<SessionPayload | null> {
+function bootstrapSession(): Promise<SessionPayload | null> {
     if (!refreshOnce) {
-        refreshOnce = refresh().catch(() => null);
+        refreshOnce = fetch(`${host}/api/auth/refresh`, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        }).then(async (response) => {
+            if (!response.ok) {
+                return null;
+            }
+            return response.json() as Promise<SessionPayload>;
+        }).catch(() => null);
     }
     return refreshOnce;
 }
 
 export const SessionProvider = ({children}: Props) => {
     const dispatch = useDispatch();
-    const [refresh] = sessionApi.useRefreshMutation();
     const [ready, setReady] = useState(false);
 
     useEffect(() => {
         let active = true;
-        bootstrapSession(() => refresh().unwrap()).then((data) => {
+        bootstrapSession().then((data) => {
             if (!active) {
                 return;
             }
-            if (data) {
+            if (data?.access && data.user) {
                 dispatch(setSession(data));
             } else {
                 dispatch(clearSession());
@@ -37,7 +49,7 @@ export const SessionProvider = ({children}: Props) => {
         return () => {
             active = false;
         };
-    }, [dispatch, refresh]);
+    }, [dispatch]);
 
     if (!ready) {
         return (

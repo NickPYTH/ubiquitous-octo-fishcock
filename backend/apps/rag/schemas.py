@@ -18,6 +18,12 @@ class ErrorOut(Schema):
     detail: str
 
 
+class ChunkOut(Schema):
+    ordinal: int
+    section_path: str
+    text: str
+
+
 class DocumentOut(Schema):
     id: int
     kind: str
@@ -40,12 +46,27 @@ class AnalysisOut(Schema):
     status: str
     error: str
     target_id: int
+    target_name: str = ""
     reference_id: int | None
     report: dict
     created_at: datetime
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class AnalysisListOut(Schema):
+    id: int
+    status: str
+    error: str
+    target_id: int
+    target_name: str
+    reference_id: int | None
+    summary: dict
+    early_exit: bool
+    early_reason: str
+    created_at: datetime
+    updated_at: datetime
 
 
 class ReferenceUploadOut(Schema):

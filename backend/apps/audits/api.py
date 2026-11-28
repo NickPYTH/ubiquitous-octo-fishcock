@@ -39,16 +39,21 @@ class AuditOut(Schema):
     name: str
     description: str
     created_at: str
+    owner_username: str
+    documents_count: int
     requirements_total: int
     gaps: int
 
     @staticmethod
     def from_audit(audit) -> "AuditOut":
+        owner = getattr(audit, "owner", None)
         return AuditOut(
             id=audit.pk,
             name=audit.name,
             description=audit.description,
             created_at=audit.created_at.isoformat(),
+            owner_username=getattr(owner, "username", "") or "",
+            documents_count=getattr(audit, "documents_count", 0),
             requirements_total=getattr(audit, "requirements_total", 0),
             gaps=getattr(audit, "gaps", 0),
         )
@@ -61,10 +66,12 @@ class DocumentOut(Schema):
     url: str
     size: int
     has_text: bool
+    uploaded_by: str
     uploaded_at: str
 
     @staticmethod
     def from_document(document: AuditDocument) -> "DocumentOut":
+        author = getattr(document, "uploaded_by", None)
         return DocumentOut(
             id=document.pk,
             title=document.title,
@@ -72,6 +79,7 @@ class DocumentOut(Schema):
             url=document.file.url if document.file else "",
             size=document.size,
             has_text=bool(document.extracted_text.strip()),
+            uploaded_by=getattr(author, "username", "") or "",
             uploaded_at=document.uploaded_at.isoformat(),
         )
 
@@ -140,9 +148,10 @@ class ReportOut(Schema):
 
 
 def annotated_audits(user):
-    return Audit.objects.filter(owner=user).annotate(
-        requirements_total=Count("findings"),
-        gaps=Count("findings", filter=Q(findings__status__in=GAP_STATUSES)),
+    return Audit.objects.filter(owner=user).select_related("owner").annotate(
+        requirements_total=Count("findings", distinct=True),
+        gaps=Count("findings", filter=Q(findings__status__in=GAP_STATUSES), distinct=True),
+        documents_count=Count("documents", distinct=True),
     )
 
 
@@ -172,6 +181,7 @@ def create_audit(request, payload: AuditIn):
     )
     audit.requirements_total = Finding.objects.filter(audit=audit).count()
     audit.gaps = 0
+    audit.documents_count = 0
     return AuditOut.from_audit(audit)
 
 
@@ -183,7 +193,7 @@ def audit_detail(request, audit_id: int):
         name=audit.name,
         description=audit.description,
         created_at=audit.created_at.isoformat(),
-        documents=[DocumentOut.from_document(item) for item in audit.documents.all()],
+        documents=[DocumentOut.from_document(item) for item in audit.documents.select_related("uploaded_by")],
         findings=[FindingOut.from_finding(item) for item in open_findings(audit)],
     )
 
@@ -224,6 +234,7 @@ def upload_document(
         original_name=original_name[:255],
         size=len(content),
         extracted_text=extract_text(content, extension),
+        uploaded_by=request.auth,
     )
     document.file.save(f"{original_name}", ContentFile(content), save=True)
     return DocumentOut.from_document(document)
