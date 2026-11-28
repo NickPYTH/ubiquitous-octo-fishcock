@@ -25,7 +25,7 @@ services:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8.3
     # На серваке легку
     # command: ["--model-id", "BAAI/bge-m3"]
-    command: ["--model-id", "BAAI/bge-small-en-v1.5"]
+    command: ["--model-id", "BAAI/bge-small-en-v1.5", "--auto-truncate"]
     environment:
       HF_ENDPOINT: https://huggingface.co
     volumes:

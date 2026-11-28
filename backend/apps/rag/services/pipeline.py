@@ -5,7 +5,7 @@ from apps.rag.models import Chunk, Document
 from apps.rag.services.chunking import file_to_chunks
 from apps.rag.services.embeddings import embed_texts
 
-BATCH_SIZE = 32
+BATCH_SIZE = 8
 
 
 def create_document(kind: str, filename: str, data: bytes, user=None) -> Document:
