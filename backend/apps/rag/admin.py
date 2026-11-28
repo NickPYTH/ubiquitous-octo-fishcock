@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.rag.models import Analysis, Chunk, Document
+from apps.rag.models import Analysis, AnalysisMessage, Chunk, Document
 
 
 @admin.register(Document)
@@ -21,3 +21,9 @@ class ChunkAdmin(admin.ModelAdmin):
 class AnalysisAdmin(admin.ModelAdmin):
     list_display = ("id", "status", "target", "reference", "created_at")
     list_filter = ("status",)
+
+
+@admin.register(AnalysisMessage)
+class AnalysisMessageAdmin(admin.ModelAdmin):
+    list_display = ("id", "analysis", "role", "created_at")
+    list_filter = ("role",)

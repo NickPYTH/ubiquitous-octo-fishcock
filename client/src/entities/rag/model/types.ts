@@ -68,3 +68,10 @@ export type AnalyzeUpload = {
     document: RagDocument;
     analysis: RagAnalysis;
 };
+
+export type RagChatMessage = {
+    id: number;
+    role: "user" | "assistant" | string;
+    content: string;
+    created_at: string;
+};

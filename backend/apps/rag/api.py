@@ -11,6 +11,8 @@ from apps.rag.schemas import (
     AnalysisListOut,
     AnalysisOut,
     AnalyzeUploadOut,
+    ChatIn,
+    ChatMessageOut,
     ChunkOut,
     DocumentKind,
     DocumentOut,
@@ -19,6 +21,7 @@ from apps.rag.schemas import (
     UploadKind,
     UploadedPayload,
 )
+from apps.rag.services.analysis_chat import ask, list_messages
 from apps.rag.services.analyze import load_profile
 from apps.rag.services.pgsearch import active_reference
 from apps.rag.services.pipeline import (
@@ -153,6 +156,37 @@ def analysis_list_item(analysis: Analysis) -> AnalysisListOut:
 def list_analyses(request):
     queryset = Analysis.objects.select_related("target").order_by("-created_at")
     return [analysis_list_item(item) for item in queryset[:100]]
+
+
+def _analysis_or_404(analysis_id: int) -> Analysis:
+    analysis = Analysis.objects.select_related("target").filter(pk=analysis_id).first()
+    if analysis is None:
+        raise HttpError(404, "Анализ не найден")
+    return analysis
+
+
+@router.get("/analyze/{analysis_id}/chat", response=list[ChatMessageOut])
+def list_analysis_chat(request, analysis_id: int):
+    return list_messages(_analysis_or_404(analysis_id))
+
+
+@router.post(
+    "/analyze/{analysis_id}/chat",
+    response={
+        HTTPStatus.OK: list[ChatMessageOut],
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorOut,
+        HTTPStatus.BAD_GATEWAY: ErrorOut,
+    },
+)
+def post_analysis_chat(request, analysis_id: int, payload: ChatIn):
+    analysis = _analysis_or_404(analysis_id)
+    try:
+        messages = ask(analysis, payload.message)
+    except ValueError as exc:
+        return Status(HTTPStatus.UNPROCESSABLE_ENTITY, ErrorOut(detail=str(exc)))
+    except RuntimeError as exc:
+        return Status(HTTPStatus.BAD_GATEWAY, ErrorOut(detail=str(exc)))
+    return Status(HTTPStatus.OK, [ChatMessageOut.model_validate(item) for item in messages])
 
 
 @router.get(

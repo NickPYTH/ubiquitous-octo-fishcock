@@ -106,3 +106,20 @@ class Analysis(models.Model):
 
     def __str__(self) -> str:
         return f"analysis#{self.pk} status={self.status}"
+
+
+class AnalysisMessage(models.Model):
+    class Role(models.TextChoices):
+        USER = "user", "Пользователь"
+        ASSISTANT = "assistant", "Ассистент"
+
+    analysis = models.ForeignKey(Analysis, on_delete=models.CASCADE, related_name="messages")
+    role = models.CharField(max_length=16, choices=Role.choices)
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.role} analysis#{self.analysis_id}"

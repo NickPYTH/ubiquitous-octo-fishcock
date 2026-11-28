@@ -1,11 +1,11 @@
 import {createApi} from "@reduxjs/toolkit/query/react";
 import {baseQueryWithReauth} from "entities/session/api/baseQueryWithReauth";
-import {AnalyzeUpload, RagAnalysis, RagAnalysisListItem, RagChunk, RagDocument} from "../model/types";
+import {AnalyzeUpload, RagAnalysis, RagAnalysisListItem, RagChatMessage, RagChunk, RagDocument} from "../model/types";
 
 export const ragApi = createApi({
     reducerPath: "ragApi",
     baseQuery: baseQueryWithReauth,
-    tagTypes: ["RagAnalysis"],
+    tagTypes: ["RagAnalysis", "RagChat"],
     endpoints: (build) => ({
         listAnalyses: build.query<RagAnalysisListItem[], void>({
             query: () => "rag/analyze",
@@ -28,6 +28,33 @@ export const ragApi = createApi({
         getAnalysis: build.query<RagAnalysis, number>({
             query: (id) => `rag/analyze/${id}`,
             providesTags: (_result, _error, id) => [{type: "RagAnalysis", id}],
+        }),
+        listChat: build.query<RagChatMessage[], number>({
+            query: (id) => `rag/analyze/${id}/chat`,
+            providesTags: (_result, _error, id) => [{type: "RagChat", id}],
+        }),
+        sendChat: build.mutation<RagChatMessage[], {id: number; message: string}>({
+            query: ({id, message}) => ({
+                url: `rag/analyze/${id}/chat`,
+                method: "POST",
+                body: {message},
+            }),
+            async onQueryStarted({id, message}, {dispatch, queryFulfilled}) {
+                const patch = dispatch(ragApi.util.updateQueryData("listChat", id, (draft) => {
+                    draft.push({
+                        id: -Date.now(),
+                        role: "user",
+                        content: message,
+                        created_at: new Date().toISOString(),
+                    });
+                }));
+                try {
+                    const {data} = await queryFulfilled;
+                    dispatch(ragApi.util.updateQueryData("listChat", id, () => data));
+                } catch {
+                    patch.undo();
+                }
+            },
         }),
     }),
 });

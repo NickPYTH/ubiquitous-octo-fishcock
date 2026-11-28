@@ -55,6 +55,19 @@ class AnalysisOut(Schema):
     model_config = {"from_attributes": True}
 
 
+class ChatMessageOut(Schema):
+    id: int
+    role: str
+    content: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ChatIn(Schema):
+    message: str
+
+
 class AnalysisListOut(Schema):
     id: int
     status: str

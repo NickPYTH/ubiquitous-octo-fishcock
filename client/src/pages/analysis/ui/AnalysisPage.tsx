@@ -4,6 +4,7 @@ import {useMemo, useState} from "react";
 import {Link, useParams} from "react-router-dom";
 import {ragApi, RagFinding} from "entities/rag";
 import {downloadAnalysisReport} from "../lib/downloadReport";
+import {AnalysisChat} from "./AnalysisChat";
 
 const JOB_STATUS: Record<string, string> = {
     pending: "в очереди",
@@ -64,6 +65,7 @@ export const AnalysisPage = () => {
     const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]>("all");
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
+    const [chatOpen, setChatOpen] = useState(false);
     const {data, isLoading, error} = ragApi.useGetAnalysisQuery(analysisId, {
         skip: !analysisId,
         pollingInterval: 0,
@@ -160,9 +162,14 @@ export const AnalysisPage = () => {
                     onChange={(event) => setSearch(event.target.value)}
                     sx={{width: 220}}
                 />
-                <Button variant="outlined" sx={{ml: "auto"}} onClick={() => downloadAnalysisReport(analysis)} disabled={!findings.length}>
-                    Скачать отчёт
-                </Button>
+                <Stack direction="row" spacing={1} sx={{ml: "auto"}}>
+                    <Button variant="outlined" onClick={() => setChatOpen(true)}>
+                        Чат
+                    </Button>
+                    <Button variant="outlined" onClick={() => downloadAnalysisReport(analysis)} disabled={!findings.length}>
+                        Скачать отчёт
+                    </Button>
+                </Stack>
             </Stack>
             <Stack spacing={1} sx={{flex: 1, minHeight: 0, overflowY: "auto", pr: 0.5}}>
                 {visible.map((finding, index) => (
@@ -214,6 +221,7 @@ export const AnalysisPage = () => {
                 ))}
                 {!visible.length && <Typography color="text.secondary">Нет пунктов по выбранному фильтру.</Typography>}
             </Stack>
+            <AnalysisChat analysisId={analysis.id} open={chatOpen} onClose={() => setChatOpen(false)}/>
             <Dialog open={mapOpen} onClose={() => setMapOpen(false)} fullWidth maxWidth="lg">
                 <DialogTitle>Карта покрытия документа</DialogTitle>
                 <DialogContent sx={{display: "flex", flexDirection: "column", overflow: "hidden", height: "75vh"}}>
