@@ -12,14 +12,41 @@ SYSTEM_PROMPT = (
     "Отвечай строго по переданным фрагментам, ничего не выдумывай. "
     "Если во фрагментах нет данных — статус not_found. "
     "Верни только JSON-объект с полями: "
-    'status (covered|partial|missing|not_found), comment (строка), quotes (массив строк-цитат).'
+    "status (covered|partial|missing|not_found), comment (строка), quotes (массив строк-цитат)."
 )
+VALID_STATUSES = {"covered", "partial", "missing", "not_found"}
 
 
-def fail(analysis: Analysis, exc: Exception) -> None:
-    analysis.status = Analysis.Status.FAILED
-    analysis.error = str(exc) or "Ошибка анализа"
-    analysis.save(update_fields=["status", "error", "updated_at"])
+def parse_llm_json(raw: str) -> dict:
+    text = raw.strip()
+    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
+    if fenced:
+        text = fenced.group(1).strip()
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return {"status": "not_found", "comment": raw, "quotes": []}
+    if not isinstance(data, dict):
+        return {"status": "not_found", "comment": raw, "quotes": []}
+    status = data.get("status", "not_found")
+    if status not in VALID_STATUSES:
+        status = "not_found"
+    quotes = data.get("quotes")
+    return {
+        "status": status,
+        "comment": str(data.get("comment", "")),
+        "quotes": [str(q) for q in quotes] if isinstance(quotes, list) else [],
+    }
+
+
+def summarize(findings: list[dict]) -> dict[str, int]:
+    counts = {key: 0 for key in VALID_STATUSES}
+    counts["total"] = len(findings)
+    for item in findings:
+        status = item.get("result", {}).get("status", "not_found")
+        if status in counts:
+            counts[status] += 1
+    return counts
 
 
 def run_analysis(analysis_id: int) -> Analysis:
@@ -53,7 +80,10 @@ def run_analysis(analysis_id: int) -> Analysis:
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {
                         "role": "user",
-                        "content": f"Требование эталона:\n{req.text}\n\nФрагменты документации ИС:\n{context}",
+                        "content": (
+                            f"Требование эталона:\n{req.text}\n\n"
+                            f"Фрагменты документации ИС:\n{context}"
+                        ),
                     },
                 ]
             )
@@ -61,10 +91,13 @@ def run_analysis(analysis_id: int) -> Analysis:
                 {
                     "requirement_ordinal": req.ordinal,
                     "requirement": req.text,
-                    "evidence": [{"chunk_ordinal": c.ordinal, "distance": d, "text": c.text} for c, d in hits],
+                    "evidence": [
+                        {"chunk_ordinal": c.ordinal, "distance": d, "text": c.text} for c, d in hits
+                    ],
                     "result": parse_llm_json(raw),
                 }
             )
+
         analysis.report = {
             "reference_id": reference.pk,
             "target_id": target.pk,
@@ -75,35 +108,8 @@ def run_analysis(analysis_id: int) -> Analysis:
         analysis.error = ""
         analysis.save(update_fields=["report", "status", "error", "updated_at"])
     except Exception as exc:
-        fail(analysis, exc)
+        analysis.status = Analysis.Status.FAILED
+        analysis.error = str(exc) or "Ошибка анализа"
+        analysis.save(update_fields=["status", "error", "updated_at"])
         raise
     return analysis
-
-
-def parse_llm_json(raw: str) -> dict:
-    text = raw.strip()
-    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
-    if fenced:
-        text = fenced.group(1).strip()
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        return {"status": "not_found", "comment": raw, "quotes": []}
-    status = data.get("status", "not_found") if isinstance(data, dict) else "not_found"
-    if status not in {"covered", "partial", "missing", "not_found"}:
-        status = "not_found"
-    quotes = data.get("quotes") if isinstance(data, dict) else None
-    return {
-        "status": status,
-        "comment": str(data.get("comment", "")) if isinstance(data, dict) else raw,
-        "quotes": [str(q) for q in quotes] if isinstance(quotes, list) else [],
-    }
-
-
-def summarize(findings: list[dict]) -> dict[str, int]:
-    counts = {"covered": 0, "partial": 0, "missing": 0, "not_found": 0, "total": len(findings)}
-    for item in findings:
-        status = item.get("result", {}).get("status", "not_found")
-        if status in counts:
-            counts[status] += 1
-    return counts

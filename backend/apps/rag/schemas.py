@@ -11,6 +11,9 @@ class DocumentOut(Schema):
     status: str
     error: str
     chunk_count: int
+    pages_done: int
+    pages_total: int
+    content_hash: str
     created_at: datetime
     updated_at: datetime
 

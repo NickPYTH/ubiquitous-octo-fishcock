@@ -49,6 +49,7 @@ RAG_CHUNK_SIZE = int(os.environ.get("RAG_CHUNK_SIZE", "800"))
 RAG_CHUNK_OVERLAP = int(os.environ.get("RAG_CHUNK_OVERLAP", "120"))
 RAG_TOP_K = int(os.environ.get("RAG_TOP_K", "8"))
 RAG_MAX_UPLOAD_BYTES = int(os.environ.get("RAG_MAX_UPLOAD_BYTES", str(40 * 1024 * 1024)))
+RAG_OCR_SCALE = float(os.environ.get("RAG_OCR_SCALE", "1.5"))
 
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/auth/"

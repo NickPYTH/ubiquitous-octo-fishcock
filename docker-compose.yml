@@ -19,12 +19,7 @@ services:
     restart: unless-stopped
 
   embeddings:
-    # cpu-1.5 (hf-hub 0.3.2) падает на относительном редиректе Hugging Face:
-    # "relative URL without a base" при скачивании config.json. С 1.7 это исправлено;
-    # 1.8.2+ ещё чинит Intel MKL на CPU для safetensors-моделей.
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8.3
-    # На серваке легку
-    # command: ["--model-id", "BAAI/bge-m3"]
     command: ["--model-id", "BAAI/bge-small-en-v1.5", "--auto-truncate"]
     environment:
       HF_ENDPOINT: https://huggingface.co
@@ -123,7 +118,9 @@ services:
       - .env
     environment:
       RUN_MIGRATIONS: "0"
-    command: ["celery", "-A", "config.celery", "worker", "--loglevel=info"]
+    command: ["celery", "-A", "config.celery", "worker", "--loglevel=info", "--concurrency=1"]
+    volumes:
+      - easyocr_cache:/app/.easyocr
     depends_on:
       db:
         condition: service_healthy
@@ -160,3 +157,4 @@ volumes:
   staticfiles:
   minio_data:
   embeddings_cache:
+  easyocr_cache:
