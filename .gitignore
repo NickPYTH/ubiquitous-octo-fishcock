@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+.evgen_env
+id_rsa_jenya_server
+id_rsa_jenya_server.pub
 secrets/
 *.pem
 *.key

@@ -11,16 +11,9 @@ from apps.rag.schemas import AnalysisOut, DocumentOut
 from apps.rag.services.pgsearch import active_reference
 from apps.rag.services.pipeline import create_document
 from apps.rag.tasks import analyze_document, pipeline_document
-from apps.users.auth import RevocableJWTAuth
 
-router = Router(tags=["rag"])
-jwt_auth = RevocableJWTAuth()
+router = Router(tags=["rag"], auth=None)
 ALLOWED_SUFFIXES = {".pdf", ".docx"}
-
-
-def assert_xhr(request) -> None:
-    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
-        raise HttpError(403, "Запрос отклонён")
 
 
 def json_error(detail: str, status: int) -> JsonResponse:
@@ -41,11 +34,10 @@ def read_upload(uploaded: UploadedFile) -> tuple[str, bytes]:
     return filename, data
 
 
-@router.post("/reference", auth=jwt_auth)
+@router.post("/reference")
 def upload_reference(request, file: UploadedFile = File(...)):
-    assert_xhr(request)
     filename, data = read_upload(file)
-    document = create_document(Document.Kind.REFERENCE, filename, data, request.auth)
+    document = create_document(Document.Kind.REFERENCE, filename, data, None)
     Document.objects.filter(kind=Document.Kind.REFERENCE).exclude(pk=document.pk).delete()
     pipeline_document.delay(document.pk)
     return {
@@ -54,18 +46,17 @@ def upload_reference(request, file: UploadedFile = File(...)):
     }
 
 
-@router.post("/analyze", auth=jwt_auth)
+@router.post("/analyze")
 def upload_analyze(request, file: UploadedFile = File(...)):
-    assert_xhr(request)
     filename, data = read_upload(file)
     reference = active_reference()
     if reference is None:
         return json_error("Сначала загрузите эталон через /api/rag/reference", 422)
-    document = create_document(Document.Kind.TARGET, filename, data, request.auth)
+    document = create_document(Document.Kind.TARGET, filename, data, None)
     analysis = Analysis.objects.create(
         target=document,
         reference=reference,
-        created_by=request.auth,
+        created_by=None,
         status=Analysis.Status.PENDING,
     )
     analyze_document.delay(analysis.pk)
@@ -76,7 +67,7 @@ def upload_analyze(request, file: UploadedFile = File(...)):
     }
 
 
-@router.get("/documents", auth=jwt_auth)
+@router.get("/documents")
 def list_documents(request, kind: str | None = None):
     qs = Document.objects.all()
     if kind:
@@ -86,7 +77,7 @@ def list_documents(request, kind: str | None = None):
     return [DocumentOut.from_orm(item).model_dump() for item in qs[:100]]
 
 
-@router.get("/analyze/{analysis_id}", auth=jwt_auth)
+@router.get("/analyze/{analysis_id}")
 def get_analysis(request, analysis_id: int):
     try:
         analysis = Analysis.objects.select_related("target", "reference").get(pk=analysis_id)
